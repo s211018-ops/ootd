@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OOTD Pro Cloud</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+
+        // TODO: 將下方的配置替換成你從 Firebase Console 取得的內容
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID",
+            measurementId: "YOUR_MEASUREMENT_ID"
+        };
+
+        // 初始化 Firebase
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        console.log("Firebase 已連線！");
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f1f5f9; padding-bottom: 120px; }
+        .font-heavy { font-weight: 950 !important; }
+        .ootd-card { background: #0f172a; border-radius: 2.5rem; color: white; padding: 2rem; }
+        .tab-bar { @apply fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-white/80 backdrop-blur-xl border border-slate-200 rounded-[2.5rem] p-2 flex justify-between items-center shadow-2xl z-50; }
+        .tab-item { @apply flex-1 flex flex-col items-center py-3 rounded-[2rem] text-slate-400 transition-all; }
+        .tab-item.active { @apply bg-slate-950 text-white; }
+    </style>
+</head>
+<body class="p-6 flex justify-center">
+    <div class="w-full max-w-md">
+        <div class="mb-8 flex justify-between items-end">
+            <div>
+                <h1 id="location-name" class="text-4xl font-heavy tracking-tighter">定位中...</h1>
+                <p id="date-now" class="text-slate-500 font-bold mt-1"></p>
+            </div>
+            <div class="bg-green-100 text-green-600 text-[10px] font-bold px-3 py-1 rounded-full">Firebase Online</div>
+        </div>
+
+        <div class="ootd-card mb-6">
+            <h2 id="main-advice" class="text-xl font-heavy mb-4 italic">分析雲端數據中...</h2>
+            <div id="ootd-list" class="space-y-3"></div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-[2rem] shadow-sm text-center">
+                <span class="text-[10px] text-slate-400 font-black block mb-1">體感</span>
+                <span id="temp-display" class="text-2xl font-heavy">--°</span>
+            </div>
+            <div id="pop-card" class="bg-white p-5 rounded-[2rem] shadow-sm text-center border-2 border-transparent">
+                <span class="text-[10px] text-slate-400 font-black block mb-1">降雨</span>
+                <span id="pop-display" class="text-2xl font-heavy">--%</span>
+            </div>
+            <div class="bg-white p-5 rounded-[2rem] shadow-sm text-center">
+                <span class="text-[10px] text-slate-400 font-black block mb-1">濕度</span>
+                <span id="hum-display" class="text-2xl font-heavy">--%</span>
+            </div>
+        </div>
+    </div>
+
+    <nav class="tab-bar">
+        <button class="tab-item active"><i data-lucide="shirt" class="w-5 h-5"></i></button>
+        <button class="tab-item"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button class="tab-item"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></button>
+    </nav>
+
+    <script>
+        async function init() {
+            document.getElementById('date-now').innerText = new Date().toLocaleDateString('zh-TW', { month:'long', day:'numeric', weekday: 'long' });
+            navigator.geolocation.getCurrentPosition(
+                (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude, "目前位置"),
+                () => fetchWeather(25.03, 121.56, "台北市 (預設)")
+            );
+        }
+
+        async function fetchWeather(lat, lon, name) {
+            document.getElementById('location-name').innerText = name;
+            const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=precipitation_probability,relativehumidity_2m&timezone=auto`);
+            const data = await res.json();
+            const temp = data.current_weather.temperature;
+            const pop = data.hourly.precipitation_probability[new Date().getHours()];
+
+            document.getElementById('temp-display').innerText = Math.round(temp) + "°";
+            document.getElementById('pop-display').innerText = pop + "%";
+            document.getElementById('hum-display').innerText = data.hourly.relativehumidity_2m[0] + "%";
+            
+            if(pop > 30) document.getElementById('pop-card').classList.add('border-indigo-500');
+
+            document.getElementById('main-advice').innerText = temp < 20 ? "建議層次穿搭，保暖第一" : "氣候宜人，適合輕便風格";
+            const items = temp < 20 ? ["長袖衛衣", "防風長褲", "運動球鞋"] : ["寬版短T", "牛仔短褲", "涼拖鞋"];
+            document.getElementById('ootd-list').innerHTML = items.map(i => `<div class="bg-slate-800 p-4 rounded-2xl font-black">${i}</div>`).join('');
+            lucide.createIcons();
+        }
+        init();
+    </script>
+</body>
+</html>
